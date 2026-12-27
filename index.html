@@ -624,6 +624,9 @@ function num(n) { n = Math.round(Number(n) || 0); return (n < 0 ? '-' : '') + St
 function money(n) { return num(n) + " so'm"; }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
 function parseNum(v) { return Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0; }
+/* Tovar miqdori (o'lchami): 100 ml, 1 kg, 1 pachka, 1 juft ... Eski tovarlarda birlik yo'q — ml deb olinadi */
+const VOL_UNITS = ['dona', 'kg', 'ml', 'pachka', 'juft', 'blok'];
+const volText = p => p && p.volume && !isMl(p) && !isKit(p) ? String(p.volume).replace('.', ',') + ' ' + (p.volUnit || 'ml') : '';
 const prod = id => db.products.find(p => p.id === id);
 const cust = id => db.customers.find(c => c.id === id);
 const byName = (a, b) => a.name.localeCompare(b.name);
@@ -1224,7 +1227,7 @@ function renderSale() {
 }
 function matchProd(p, q) {
   q = q.trim().toLowerCase(); if (!q) return true;
-  return [p.name, p.brand, p.barcode, p.category, p.volume ? p.volume + 'ml' : '', isMl(p) ? 'quyma razliv' : '', isKit(p) ? "to'plam komplekt nabor" : ''].join(' ').toLowerCase().includes(q);
+  return [p.name, p.brand, p.barcode, p.category, volText(p), isMl(p) ? 'quyma razliv' : '', isKit(p) ? "to'plam komplekt nabor" : ''].join(' ').toLowerCase().includes(q);
 }
 function renderPosList(q) {
   const el = $('#posList'); if (!el) return;
@@ -1233,7 +1236,7 @@ function renderPosList(q) {
   if (!list.length) { el.innerHTML = `<div class="empty" style="grid-column:1/-1">Hech narsa topilmadi</div>`; return; }
   el.innerHTML = list.map(p => `<button class="pcard ${p.qty <= 0 ? 'out' : ''}" onclick="addToCart('${p.id}')">
     <div class="nm">${isMl(p) ? '🧴 ' : isKit(p) ? '🧩 ' : ''}${esc(p.name)}</div>
-    <div class="br">${esc([p.brand, isMl(p) ? 'quyma' : p.volume ? p.volume + ' ml' : '', isKit(p) ? "to'plam" : ''].filter(Boolean).join(' · ')) || '&nbsp;'}</div>
+    <div class="br">${esc([p.brand, isMl(p) ? 'quyma' : volText(p), isKit(p) ? "to'plam" : ''].filter(Boolean).join(' · ')) || '&nbsp;'}</div>
     <div class="pr"><b>${num(p.price)}${isMl(p) ? '<span class="small muted">/ml</span>' : ''}</b>${qtyTag(p)}</div></button>`).join('');
 }
 function posEnter(q) {
@@ -1588,12 +1591,12 @@ function renderWhTable() {
   const list = db.products.filter(p => matchProd(p, whQ)).sort(byName);
   $('#whCount').textContent = `${list.length} ta tovar`;
   if (!db.products.length) { $('#whBox').innerHTML = `<div class="card empty">Hali tovar qo'shilmagan.<br><br><button class="btn primary" onclick="productForm()">➕ Birinchi tovarni qo'shish</button></div>`; return; }
-  $('#whBox').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Nomi</th><th>Brend</th><th>Toifa</th><th class="r">Hajmi</th><th>Shtrix-kod</th><th class="r">Tannarx</th><th class="r">Sotuv narxi</th><th class="r">Ustama</th><th class="r">Qoldiq</th><th></th></tr></thead><tbody>
+  $('#whBox').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Nomi</th><th>Brend</th><th>Toifa</th><th class="r">Miqdori</th><th>Shtrix-kod</th><th class="r">Tannarx</th><th class="r">Sotuv narxi</th><th class="r">Ustama</th><th class="r">Qoldiq</th><th></th></tr></thead><tbody>
   ${list.map(p => {
     const mk = p.cost > 0 ? Math.round((p.price - p.cost) / p.cost * 100) : 0, per = isMl(p) ? '<span class="small muted">/ml</span>' : '';
     return `<tr><td><b>${esc(p.name)}</b> ${typeTag(p)}${isKit(p) ? `<br><span class="small muted">${p.kit.map(k => esc(prod(k.pid)?.name || '?') + (k.qty > 1 ? ' ×' + k.qty : '')).join(' + ')}</span>` : ''}</td>
       <td>${esc(p.brand || '')}</td><td class="small">${esc(p.category || '')}</td>
-      <td class="r">${p.volume && !isMl(p) ? p.volume + ' ml' : ''}</td><td class="small muted">${esc(p.barcode || '')}</td>
+      <td class="r">${volText(p)}</td><td class="small muted">${esc(p.barcode || '')}</td>
       <td class="r">${num(p.cost)}${per}</td><td class="r"><b>${num(p.price)}</b>${per}${p.priceUsd ? `<br><span class="small muted">${p.priceUsd} $</span>` : ''}</td><td class="r small ${mk >= 0 ? 'green-t' : 'red-t'}">${mk}%</td>
       <td class="r">${qtyTag(p)}</td>
       <td><div class="acts">${isKit(p) ? '' : `<button class="btn sm" onclick="stockInForm('${p.id}')" title="Kirim">📥</button>`}<button class="btn sm" onclick="productForm('${p.id}')" title="Tahrirlash">✏️</button><button class="btn sm danger" onclick="deleteProduct('${p.id}')" title="O'chirish">🗑</button></div></td></tr>`;
@@ -1632,7 +1635,7 @@ function productForm(id) {
     <div class="field full"><label>Nomi *</label><input id="f_name" class="input" value="${esc(p.name)}" placeholder="Masalan: Dior Sauvage EDP"></div>
     <div class="field"><label>Brend</label><input id="f_brand" class="input" list="brandList" value="${esc(p.brand)}"><datalist id="brandList">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
     <div class="field"><label>Toifa</label><select id="f_cat" class="input"><option value="">— tanlang —</option>${CATS.map(c => `<option ${c === p.category ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    <div class="field t-pcs"><label>Hajmi (ml)</label><input id="f_vol" class="input" type="number" min="0" value="${p.volume || ''}"></div>
+    <div class="field t-pcs"><label>Miqdori</label><div style="display:flex;gap:6px"><input id="f_vol" class="input" inputmode="decimal" value="${p.volume ? String(p.volume).replace('.', ',') : ''}" placeholder="Masalan: 100" style="flex:1"><select id="f_volu" class="input" title="O'lchov birligi">${VOL_UNITS.map(u => `<option ${u === (p.volUnit || 'ml') ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
     <div class="field"><label>Shtrix-kod</label><input id="f_code" class="input" value="${esc(p.barcode)}" placeholder="Skaner bilan o'qiting"></div>
     <div class="field full t-kit"><label>To'plam tarkibi *</label><div id="kitRows"></div>
       <button type="button" class="btn sm" style="align-self:flex-start" onclick="kitDraft.push({pid:'',qty:1});renderKitRows()">➕ Tovar qo'shish</button></div>
@@ -1673,7 +1676,7 @@ function productForm(id) {
 }
 function renderKitRows() {
   const box = $('#kitRows'); if (!box) return;
-  const opts = sel => db.products.filter(x => !isKit(x)).sort(byName).map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}${isMl(x) ? ' (ml)' : x.volume ? ' (' + x.volume + ' ml)' : ''}</option>`).join('');
+  const opts = sel => db.products.filter(x => !isKit(x)).sort(byName).map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}${isMl(x) ? ' (ml)' : volText(x) ? ' (' + volText(x) + ')' : ''}</option>`).join('');
   box.innerHTML = kitDraft.length ? kitDraft.map((k, i) => `<div class="kit-row"><select class="input" onchange="kitDraft[${i}].pid=this.value;_kitUpd()"><option value="">— tovarni tanlang —</option>${opts(k.pid)}</select>
     <input class="input" type="number" min="1" value="${k.qty}" style="width:80px" onchange="kitDraft[${i}].qty=Math.max(1,Math.floor(parseNum(this.value)));_kitUpd()" title="Soni">
     <button type="button" class="btn sm danger" onclick="kitDraft.splice(${i},1);renderKitRows()">✕</button></div>`).join('') : '<div class="small muted">Hali tovar qo\'shilmagan</div>';
@@ -1692,7 +1695,7 @@ function saveProduct(id) {
     if (!kit.length) return toast("To'plamga kamida bitta tovar qo'shing", 'err');
     if (new Set(kit.map(k => k.pid)).size !== kit.length) return toast("To'plamda bir tovar ikki marta tanlangan — sonini oshiring", 'err');
   }
-  const data = {name, brand: $('#f_brand').value.trim(), category: $('#f_cat').value, volume: t === 'pcs' ? (parseNum($('#f_vol').value) || '') : '',
+  const data = {name, brand: $('#f_brand').value.trim(), category: $('#f_cat').value, volume: t === 'pcs' ? (parseNum($('#f_vol').value) || '') : '', volUnit: t === 'pcs' ? $('#f_volu').value : '',
     barcode: code, price, minQty: Math.max(0, Math.floor(parseNum($('#f_min').value))), unit: t === 'ml' ? 'ml' : '', priceUsd: parseNum($('#f_usd').value) || ''};
   if (t !== 'kit') data.cost = cost;
   if (id) {
@@ -1722,7 +1725,7 @@ function supplierOpts(sel) {
 function stockInForm(pid, sid) {
   const list = db.products.filter(p => !isKit(p));
   if (!list.length) return toast("Avval tovar qo'shing", 'err');
-  const opts = list.sort(byName).map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.name)}${isMl(p) ? ' (quyma, ml)' : p.volume ? ' (' + p.volume + ' ml)' : ''}</option>`).join('');
+  const opts = list.sort(byName).map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.name)}${isMl(p) ? ' (quyma, ml)' : volText(p) ? ' (' + volText(p) + ')' : ''}</option>`).join('');
   openModal('📥 Tovar qabul qilish (kirim)', `<div class="form-grid">
     <div class="field full"><label>Tovar *</label><select id="si_p" class="input">${opts}</select></div>
     <div class="field"><label id="si_ql">Soni *</label><input id="si_q" class="input" type="number" min="1"></div>
@@ -1872,7 +1875,7 @@ function printLabels() {
   if (changed) save();
   const shop = esc(db.settings.shopName || '');
   const one = p => `<div class="lbl"><div class="lbl-shop">${shop}</div><div class="lbl-name">${esc(p.name)}</div>
-    <div class="lbl-sub">${esc([p.brand, isMl(p) ? 'quyma, 1 ml narxi' : p.volume ? p.volume + ' ml' : ''].filter(Boolean).join(' · '))}</div>
+    <div class="lbl-sub">${esc([p.brand, isMl(p) ? 'quyma, 1 ml narxi' : volText(p)].filter(Boolean).join(' · '))}</div>
     <div class="lbl-price">${num(p.price)} <small>so'm</small></div>${code128SVG(p.barcode)}<div class="lbl-code">${esc(p.barcode)}</div></div>`;
   const css = size === 'a4'
     ? `@page{size:A4;margin:8mm}#printArea .labels{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}#printArea .lbl{height:36mm;border:1px dashed #bbb}`
@@ -1921,13 +1924,13 @@ function renderStockTable() {
   const rows = list.map((p, i) => {
     const q = Math.max(0, p.qty), kit = isKit(p);
     if (!kit) { tc += q * p.cost; ts += q * p.price; }
-    return `<tr><td class="muted">${i + 1}</td><td><b>${esc(p.name)}</b> ${typeTag(p)}</td><td>${esc(p.brand || '')}</td><td class="r">${p.volume && !isMl(p) ? p.volume + ' ml' : ''}</td>
+    return `<tr><td class="muted">${i + 1}</td><td><b>${esc(p.name)}</b> ${typeTag(p)}</td><td>${esc(p.brand || '')}</td><td class="r">${volText(p)}</td>
       <td class="r"><b>${num(p.qty)}</b> <span class="small muted">${kit ? "to'plam" : U(p)}</span></td><td class="r muted">${num(p.minQty || 0)}</td>
       ${adm ? `<td class="r">${num(p.cost)}</td>` : ''}<td class="r">${num(p.price)}${isMl(p) ? '<span class="small muted">/ml</span>' : ''}</td>
       ${adm ? `<td class="r">${kit ? '<span class="muted">—</span>' : num(q * p.cost)}</td>` : ''}<td class="r">${kit ? '<span class="muted">—</span>' : num(q * p.price)}</td>
       <td>${p.qty <= 0 ? '<span class="tag red">Tugagan</span>' : isLow(p) ? '<span class="tag orange">Kam qolgan</span>' : '<span class="tag green">Yetarli</span>'}</td></tr>`;
   }).join('');
-  $('#stBox').innerHTML = list.length ? `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Nomi</th><th>Brend</th><th class="r">Hajmi</th><th class="r">Qoldiq</th><th class="r">Min</th>${adm ? '<th class="r">Tannarx</th>' : ''}<th class="r">Sotuv narxi</th>${adm ? '<th class="r">Summa (tannarx)</th>' : ''}<th class="r">Summa (sotuv)</th><th>Holat</th></tr></thead>
+  $('#stBox').innerHTML = list.length ? `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Nomi</th><th>Brend</th><th class="r">Miqdori</th><th class="r">Qoldiq</th><th class="r">Min</th>${adm ? '<th class="r">Tannarx</th>' : ''}<th class="r">Sotuv narxi</th>${adm ? '<th class="r">Summa (tannarx)</th>' : ''}<th class="r">Summa (sotuv)</th><th>Holat</th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><td colspan="${adm ? 8 : 7}">Jami: ${list.length} ta tovar</td>${adm ? `<td class="r">${num(tc)}</td>` : ''}<td class="r">${num(ts)}</td><td></td></tr></tfoot></table></div>`
     : '<div class="card empty">Tovar topilmadi</div>';
 }
@@ -1936,8 +1939,8 @@ function printStock() {
 }
 function exportStock() {
   const adm = isAdmin();
-  const head = ['Nomi', 'Brend', 'Toifa', 'Turi', 'Hajmi (ml)', 'Shtrix-kod', 'Qoldiq', 'Birlik', 'Min. qoldiq', ...(adm ? ['Tannarx'] : []), 'Sotuv narxi', ...(adm ? ['Summa (tannarx)'] : []), 'Summa (sotuv)', 'Holat'];
-  const rows = stockList().map(p => { const q = Math.max(0, p.qty), kit = isKit(p); return [p.name, p.brand || '', p.category || '', isMl(p) ? 'Quyma' : kit ? "To'plam" : 'Dona', isMl(p) ? '' : p.volume || '', p.barcode || '', p.qty, kit ? "to'plam" : U(p), p.minQty || 0,
+  const head = ['Nomi', 'Brend', 'Toifa', 'Turi', 'Miqdori', 'Shtrix-kod', 'Qoldiq', 'Birlik', 'Min. qoldiq', ...(adm ? ['Tannarx'] : []), 'Sotuv narxi', ...(adm ? ['Summa (tannarx)'] : []), 'Summa (sotuv)', 'Holat'];
+  const rows = stockList().map(p => { const q = Math.max(0, p.qty), kit = isKit(p); return [p.name, p.brand || '', p.category || '', isMl(p) ? 'Quyma' : kit ? "To'plam" : 'Dona', volText(p), p.barcode || '', p.qty, kit ? "to'plam" : U(p), p.minQty || 0,
     ...(adm ? [p.cost] : []), p.price, ...(adm ? [kit ? '' : q * p.cost] : []), kit ? '' : q * p.price, stState(p)]; });
   saveXlsx(`tovarlar-qoldigi-${today()}.xlsx`, [{name: "Qoldiq", rows: [head, ...rows]}]);
 }
