@@ -148,9 +148,18 @@ td .acts{display:flex;gap:4px;justify-content:flex-end;flex-wrap:nowrap}
 .payinfo{padding:8px 12px;border-radius:8px;margin:6px 0;font-weight:600;min-height:36px}
 .payinfo.red{background:var(--red-l);color:var(--red)}
 .payinfo.green{background:var(--green-l);color:var(--green)}
+.payinfo.orange{background:var(--orange-l);color:var(--orange-text)}
 .debtbox{background:var(--orange-l);border:1px solid var(--orange-line);border-radius:10px;padding:10px;margin-bottom:6px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .custbox{margin-top:8px}
+.sale-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;padding:4px;background:var(--gray-l);border-radius:12px}
+.sale-mode button{border:0;background:none;border-radius:9px;padding:10px 8px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+.sale-mode button.on[data-mode=full]{background:var(--card);color:var(--green);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.sale-mode button.on[data-mode=debt]{background:var(--orange-l);color:var(--orange-text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.debt-title{display:none;font-weight:700;color:var(--orange-text);margin-bottom:8px}
+.custbox.debt{border:1.5px solid var(--orange-line);background:var(--orange-l);border-radius:12px;padding:10px}
+.custbox.debt .debt-title{display:block}
+.custbox.debt .due-row{border:0;padding:0;background:none;margin-top:10px}
 .due-row{margin-top:8px;padding:8px 10px;border:1px dashed var(--orange-line);background:var(--orange-l);border-radius:10px}
 .due-row label{display:block;font-weight:600;font-size:13px;margin-bottom:6px;color:var(--orange-text)}
 .due-in{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.due-in .input{flex:1;min-width:140px}
@@ -1209,11 +1218,16 @@ function renderSale() {
     <div class="card pos-right">
       <h3 style="display:flex;justify-content:space-between;align-items:center">🛒 Savat <button class="btn sm" onclick="clearCart()">Tozalash</button></h3>
       <div class="cart" id="cartBox"></div>
-      <div class="custbox">
-        <select id="custSel" class="input" style="width:100%"><option value="">👤 Mijoz (ixtiyoriy — bonus va qarz uchun)</option><option value="__new">➕ Yangi mijoz</option>${custOpts}</select>
-        <div id="newCust" class="row2" style="display:none;margin-top:8px"><input id="ncName" class="input" placeholder="Ism familiya *"><input id="ncPhone" class="input" placeholder="Telefon"></div>
+      <div class="sale-mode" role="radiogroup" aria-label="Sotuv turi">
+        <button type="button" data-mode="full" onclick="setSaleMode('full')">✅ To'liq to'lov</button>
+        <button type="button" data-mode="debt" onclick="setSaleMode('debt')">📒 Qarzga</button>
+      </div>
+      <div class="custbox" id="custBox">
+        <div class="debt-title">📒 Qarzdor ma'lumotlari</div>
+        <select id="custSel" class="input" style="width:100%"><option value="">👤 Mijoz (ixtiyoriy — bonus uchun)</option><option value="__new">➕ Yangi mijoz</option>${custOpts}</select>
+        <div id="newCust" class="row2" style="display:none;margin-top:8px"><input id="ncName" class="input" placeholder="Ism familiya *" autocomplete="off"><input id="ncPhone" class="input" type="tel" inputmode="tel" placeholder="Telefon raqami" autocomplete="off"></div>
         <div id="dueRow" class="due-row" style="display:none">
-          <label for="cDue">📅 Qarzni qaytarish kuni</label>
+          <label for="cDue">📅 Qarzni qaytarish kuni *</label>
           <div class="due-in"><input id="cDue" class="input" type="date" min="${today()}">
             <button type="button" class="btn sm" onclick="setDue(7)">1 hafta</button><button type="button" class="btn sm" onclick="setDue(14)">2 hafta</button><button type="button" class="btn sm" onclick="setDue(30)">1 oy</button></div>
         </div>
@@ -1240,10 +1254,22 @@ function renderSale() {
   s.addEventListener('input', () => renderPosList(s.value));
   s.addEventListener('keydown', e => { if (e.key === 'Enter') posEnter(s.value); });
   ['cDisc', 'cBonus', 'p_naqd', 'p_plastik', 'p_click'].forEach(id => $('#' + id).addEventListener('input', recalc));
-  $('#custSel').addEventListener('change', e => { $('#newCust').style.display = e.target.value === '__new' ? 'grid' : 'none'; if (e.target.value === '__new') $('#ncName').focus(); recalc(); });
+  $('#custSel').addEventListener('change', e => {
+    $('#newCust').style.display = e.target.value === '__new' ? 'grid' : 'none';
+    if (e.target.value === '__new') $('#ncName').focus();
+    const oc = selCustomer() && cust(selCustomer());   // tanlangan qarzdorning avvalgi va'dasi (o'tmagan bo'lsa)
+    if (saleMode === 'debt' && oc && oc.dueDate && oc.dueDate >= today() && !$('#cDue').value) $('#cDue').value = oc.dueDate;
+    recalc();
+  });
+  setSaleMode(saleMode, true);
   renderPosList(''); renderCart(); if (!isTouch) s.focus();
   // Telefonda: «Sotish» tugmasi ekranda ko'rinsa, pastdagi «Savat» paneli yashiriladi (uni to'smasin)
-  if ('IntersectionObserver' in window) new IntersectionObserver(es => { const mb = $('#mCartBar'); if (mb) mb.classList.toggle('away', es[0].isIntersecting); }).observe($('.pos-right .btn.big'));
+  if ('IntersectionObserver' in window) {
+    if (window._posObs) window._posObs.disconnect();   // eski sahifaning kuzatuvchisi o'chiriladi
+    const mb = $('#mCartBar');
+    window._posObs = new IntersectionObserver(es => mb.classList.toggle('away', es[es.length - 1].isIntersecting));
+    window._posObs.observe($('.pos-right .btn.big'));
+  }
 }
 function matchProd(p, q) {
   q = q.trim().toLowerCase(); if (!q) return true;
@@ -1330,7 +1356,24 @@ function clearCart() {
   cart = [];
   ['cDisc', 'cBonus', 'p_naqd', 'p_plastik', 'p_click', 'saleNote', 'ncName', 'ncPhone', 'cDue'].forEach(id => { const e = $('#' + id); if (e) e.value = ''; });
   const cs = $('#custSel'); if (cs) { cs.value = ''; $('#newCust').style.display = 'none'; }
+  setSaleMode('full', true);
   renderCart();
+}
+/* Sotuv turi: «To'liq to'lov» (doim shu turadi) yoki «Qarzga» — qarzdor ismi, telefoni va qaytarish kuni so'raladi */
+let saleMode = 'full';
+function setSaleMode(m, silent) {
+  saleMode = m === 'debt' ? 'debt' : 'full';
+  document.querySelectorAll('.sale-mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === saleMode));
+  const box = $('#custBox'), sel = $('#custSel'); if (!box) return;
+  const debt = saleMode === 'debt';
+  box.classList.toggle('debt', debt);
+  sel.options[0].textContent = debt ? '👤 Qarzdorni tanlang yoki yangisini kiriting' : '👤 Mijoz (ixtiyoriy — bonus uchun)';
+  sel.options[1].textContent = debt ? '➕ Yangi qarzdor' : '➕ Yangi mijoz';
+  $('#ncPhone').placeholder = debt ? 'Telefon raqami *' : 'Telefon raqami';
+  $('#dueRow').style.display = debt ? '' : 'none';
+  if (debt && !sel.value) { sel.value = '__new'; $('#newCust').style.display = 'grid'; if (!silent && !isTouch) $('#ncName').focus(); }
+  if (!debt) $('#cDue').value = '';
+  recalc();
 }
 function setDue(n) { const e = $('#cDue'); if (e) e.value = addDays(today(), n); }
 function selCustomer() { const v = $('#custSel')?.value; return v && v !== '__new' ? v : ''; }
@@ -1351,19 +1394,15 @@ function recalc() {
     if (cid) {
       const d = custDebt(cid).left, pct = db.settings.bonusPct || 0;
       ci.innerHTML = `🎁 Bonus: <b>${money(bal)}</b>${d > 0 ? ` · <span class="red-t">Qarzi: ${money(d)}</span>` : ''}${pct && cart.length ? ` · Bu xariddan +${money(bonusFor(total - Math.max(0, diff)))} bonus` : ''}`;
-    } else ci.innerHTML = $('#custSel').value === '__new' ? '' : '<span class="muted">Mijoz tanlansa, unga bonus yoziladi va xaridlari tarixda saqlanadi</span>';
+    } else ci.innerHTML = $('#custSel').value === '__new' || saleMode === 'debt' ? '' : '<span class="muted">Mijoz tanlansa, unga bonus yoziladi va xaridlari tarixda saqlanadi</span>';
     const pi = $('#payInfo');
-    $('#custSel').classList.toggle('need', cart.length > 0 && diff > 0 && !$('#custSel').value);
-    const dr = $('#dueRow'), showDue = cart.length > 0 && diff > 0;
-    if (dr && (dr.style.display !== 'none') !== showDue) {
-      dr.style.display = showDue ? '' : 'none';
-      const oc = cid && cust(cid);   // mijozning avvalgi va'dasi (muddati o'tmagan bo'lsa) taklif qilinadi
-      if (showDue && !$('#cDue').value && oc && oc.dueDate && oc.dueDate >= today()) $('#cDue').value = oc.dueDate;
-    }
+    const debtMode = saleMode === 'debt';
+    $('#custSel').classList.toggle('need', debtMode && cart.length > 0 && !$('#custSel').value);
     if (!cart.length) { pi.className = 'payinfo'; pi.textContent = ''; }
-    else if (diff > 0) { pi.className = 'payinfo red'; pi.textContent = (paid > 0 ? 'Qolgan ' : "To'lov kiritilmagan — ") + money(diff) + ' qarzga yoziladi' + ($('#custSel').value ? '' : ' (yuqorida mijozni tanlang)'); }
+    else if (diff > 0 && debtMode) { pi.className = 'payinfo red'; pi.textContent = (paid > 0 ? `Hozir to'landi ${money(paid)} · ` : '') + money(diff) + ' qarzga yoziladi' + ($('#cDue').value ? ` · qaytarish: ${fmtDate($('#cDue').value)}` : ''); }
+    else if (diff > 0) { pi.className = 'payinfo orange'; pi.textContent = (paid > 0 ? `Yana ${money(diff)} kiritilishi kerak` : "To'lov turini kiriting (Naqd / Plastik / Click — «To'liq» tugmasi)") + ". Qarzga bermoqchi bo'lsangiz — «📒 Qarzga» ni tanlang."; }
     else if (diff < 0) { pi.className = 'payinfo green'; pi.textContent = 'Qaytim: ' + money(-diff); }
-    else { pi.className = 'payinfo green'; pi.textContent = "✔ To'liq to'landi"; }
+    else { pi.className = 'payinfo green'; pi.textContent = "✔ To'liq to'landi" + (debtMode ? ' — qarz qolmaydi' : ''); }
   }
   return {sub, disc, bonus, total, naqd, plastik, click, paid, diff};
 }
@@ -1383,7 +1422,20 @@ function doSell() {
   const c = recalc();
   for (const it of cart) if (!prod(it.pid)) return toast(`"${it.name}" ombordan o'chirilgan`, 'err');
   const sh = shortage(cartNeeds()); if (sh) return toast(shortMsg(sh), 'err');
-  if (c.diff > 0 && $('#cDue')?.value && $('#cDue').value < today()) { $('#cDue').focus(); return toast("Qarzni qaytarish kuni o'tib ketgan sana bo'lmasin", 'err'); }
+  const debtMode = saleMode === 'debt';
+  if (!debtMode && c.diff > 0) {
+    $('#p_naqd').focus();
+    return toast(c.paid > 0 ? `To'lov to'liq emas: yana ${money(c.diff)} kerak. Qarzga bersangiz — «📒 Qarzga» ni tanlang.` : "To'lov kiritilmagan. Naqd / Plastik / Click summasini kiriting yoki «📒 Qarzga» ni tanlang.", 'err');
+  }
+  if (debtMode && c.diff > 0) {
+    const sv = $('#custSel').value;
+    if (!sv) { $('#custSel').focus(); return toast('Qarzdorni tanlang yoki «Yangi qarzdor»ni kiriting', 'err'); }
+    if (sv === '__new' && !$('#ncName').value.trim()) { $('#ncName').focus(); return toast('Qarzdorning ism familiyasini kiriting', 'err'); }
+    if (sv === '__new' && $('#ncPhone').value.replace(/\D/g, '').length < 7) { $('#ncPhone').focus(); return toast('Qarzdorning telefon raqamini kiriting', 'err'); }
+    const dv = $('#cDue').value;
+    if (!dv) { $('#cDue').focus(); return toast('Qarzni qaytarish kunini tanlang (kalendardan yoki «1 hafta» tugmasi)', 'err'); }
+    if (dv < today()) { $('#cDue').focus(); return toast("Qarzni qaytarish kuni o'tib ketgan sana bo'lmasin", 'err'); }
+  }
   let naqd = c.naqd, change = 0, debt = 0, customerId = selCustomer() || null;
   if (c.diff < 0) {
     change = -c.diff;
@@ -1392,7 +1444,7 @@ function doSell() {
   }
   if ($('#custSel').value === '__new') {
     const name = $('#ncName').value.trim();
-    if (!name) { $('#ncName').focus(); return toast('Yangi mijoz ismini kiriting', 'err'); }
+    if (!name) { $('#ncName').focus(); return toast(debtMode ? 'Qarzdorning ism familiyasini kiriting' : 'Yangi mijoz ismini kiriting', 'err'); }
     const nc = {id: uid(), name, phone: $('#ncPhone').value.trim(), note: '', birthday: '', created: nowLocal()};
     db.customers.push(nc); customerId = nc.id;
   }
@@ -1414,7 +1466,7 @@ function doSell() {
   if (dueDate) cust(customerId).dueDate = dueDate;
   for (const it of sale.items) moveStock(it.pid, -it.qty, it.kit);
   db.sales.push(sale); save();
-  cart = [];
+  cart = []; saleMode = 'full';   // keyingi sotuv yana «To'liq to'lov»dan boshlanadi
   renderSale();
   toast(`Sotuv saqlandi — Chek № ${sale.no}`);
   showReceipt(sale.id);
