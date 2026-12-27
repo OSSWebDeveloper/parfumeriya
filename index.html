@@ -1224,7 +1224,7 @@ function renderSale() {
 }
 function matchProd(p, q) {
   q = q.trim().toLowerCase(); if (!q) return true;
-  return [p.name, p.brand, p.barcode, p.category, p.volume ? p.volume + 'ml' : '', isMl(p) ? 'quyma razliv' : '', isKit(p) ? "to'plam sovg'a" : ''].join(' ').toLowerCase().includes(q);
+  return [p.name, p.brand, p.barcode, p.category, p.volume ? p.volume + 'ml' : '', isMl(p) ? 'quyma razliv' : '', isKit(p) ? "to'plam komplekt nabor" : ''].join(' ').toLowerCase().includes(q);
 }
 function renderPosList(q) {
   const el = $('#posList'); if (!el) return;
@@ -1232,7 +1232,7 @@ function renderPosList(q) {
   const list = db.products.filter(p => matchProd(p, q)).sort((a, b) => (b.qty > 0) - (a.qty > 0) || byName(a, b));
   if (!list.length) { el.innerHTML = `<div class="empty" style="grid-column:1/-1">Hech narsa topilmadi</div>`; return; }
   el.innerHTML = list.map(p => `<button class="pcard ${p.qty <= 0 ? 'out' : ''}" onclick="addToCart('${p.id}')">
-    <div class="nm">${isMl(p) ? '🧴 ' : isKit(p) ? '🎁 ' : ''}${esc(p.name)}</div>
+    <div class="nm">${isMl(p) ? '🧴 ' : isKit(p) ? '🧩 ' : ''}${esc(p.name)}</div>
     <div class="br">${esc([p.brand, isMl(p) ? 'quyma' : p.volume ? p.volume + ' ml' : '', isKit(p) ? "to'plam" : ''].filter(Boolean).join(' · ')) || '&nbsp;'}</div>
     <div class="pr"><b>${num(p.price)}${isMl(p) ? '<span class="small muted">/ml</span>' : ''}</b>${qtyTag(p)}</div></button>`).join('');
 }
@@ -1627,7 +1627,7 @@ function productForm(id) {
     <div class="field full"><label>Tovar turi</label><div class="seg" id="f_type">
       <button type="button" data-t="pcs" class="btn ${type === 'pcs' ? 'on' : ''}">📦 Dona</button>
       <button type="button" data-t="ml" class="btn ${type === 'ml' ? 'on' : ''}">🧴 Quyma (ml bilan)</button>
-      <button type="button" data-t="kit" class="btn ${type === 'kit' ? 'on' : ''}">🎁 Sovg'a to'plami</button></div>
+      <button type="button" data-t="kit" class="btn ${type === 'kit' ? 'on' : ''}">🧩 To'plam</button></div>
       <span class="small muted" id="f_typeHint"></span></div>
     <div class="field full"><label>Nomi *</label><input id="f_name" class="input" value="${esc(p.name)}" placeholder="Masalan: Dior Sauvage EDP"></div>
     <div class="field"><label>Brend</label><input id="f_brand" class="input" list="brandList" value="${esc(p.brand)}"><datalist id="brandList">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
