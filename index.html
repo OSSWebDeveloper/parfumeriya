@@ -844,11 +844,9 @@ function qtyTag(p) {
 const PAGES = {
   dashboard: {ic: '🏠', t: 'Bosh sahifa', r: renderHome},
   sale:      {ic: '🛒', t: 'Sotuv', r: renderSale},
-  kassa:     {ic: '🧮', t: 'Kassa (smena)', r: renderKassa},
   sales:     {ic: '🧾', t: 'Savdolar tarixi', r: renderSales},
   warehouse: {ic: '📦', t: 'Ombor', r: renderWarehouse, adm: true},
   stock:     {ic: '📋', t: "Tovarlar qoldig'i", r: renderStock},
-  customers: {ic: '💎', t: 'Mijozlar', r: renderCustomers},
   debtors:   {ic: '👥', t: 'Qarzdorlar', r: renderDebtors},
   suppliers: {ic: '🚚', t: "Ta'minotchilar", r: renderSuppliers, adm: true},
   expenses:  {ic: '💸', t: 'Xarajatlar', r: renderExpenses, adm: true},
@@ -893,15 +891,13 @@ function updateBadges() {
   const set = (k, n, cls = '') => { const b = $('#b_' + k); if (!b) return; b.style.display = n ? '' : 'none'; b.textContent = n; b.className = 'badge ' + cls; };
   set('stock', db.products.filter(p => p.qty <= 0 || isLow(p)).length, 'o');
   set('debtors', totalDebtInfo().count);
-  set('customers', birthdaysSoon(3).length, 'o');
   set('suppliers', totalSupDebt().count, 'o');
-  const sh = openShift(); set('kassa', sh ? '' : (db.sales.length ? '!' : ''), 'o');
   $('#brandName').textContent = db.settings.shopName || 'Parfumeriya';
   const ms = $('#mShop'); if (ms) ms.textContent = db.settings.shopName || 'Parfumeriya';
   // Pastki paneldagi belgilar: qoldiq kam bo'lsa — Qoldiq, qarzdor/kassa — Menyu
   const mset = (k, n, cls) => { const e = $('#mb_' + k); if (!e) return; e.style.display = n ? '' : 'none'; e.textContent = n; e.className = 'dot ' + (cls || ''); };
   mset('stock', db.products.filter(p => p.qty <= 0 || isLow(p)).length, 'o');
-  const md = totalDebtInfo().count; mset('menu', md || (sh || !db.sales.length ? '' : '!'), md ? '' : 'o');
+  mset('menu', totalDebtInfo().count);
 }
 
 /* ============ BOSH SAHIFA (do'kon muhiti) ============ */
@@ -1099,8 +1095,7 @@ function renderHome() {
     ['warehouse', '📦', 'Ombor', 'Tovar qo\'shish va qabul qilish'],
     ['stock', '📋', 'Qoldiq', 'Qaysi atir qancha qoldi'],
     ['debtors', '👥', 'Qarzdorlar', 'Qarz va to\'lovlar'],
-    ['kassa', '🧮', 'Kassa', openShift() ? 'Smena ochiq' : 'Smenani ochish'],
-    ['customers', '💎', 'Mijozlar', 'Bonus va xaridlar tarixi'],
+    ['suppliers', '🚚', "Ta'minotchilar", 'Tovar qabul qilish va qarz'],
     ['stats', '📊', 'Statistika', 'Bugungi savdo va foyda'],
   ].filter(a => canSee(a[0]));
   content.innerHTML = `
@@ -1138,7 +1133,7 @@ function renderStats() {
   const debt = totalDebtInfo();
   const stockVal = db.products.filter(inStock).reduce((a, p) => a + Math.max(0, p.qty) * p.cost, 0);
   const stockQty = db.products.filter(p => inStock(p) && !isMl(p)).reduce((a, p) => a + Math.max(0, p.qty), 0);
-  const sh = openShift(), shc = sh ? shiftCash(sh) : null, sup = totalSupDebt(), bd = birthdaysSoon(3);
+  const sup = totalSupDebt();
   const low = db.products.filter(p => p.qty <= 0 || isLow(p)).sort((a, b) => a.qty - b.qty);
   const cashNaqd = s.naqd + s.payNaqd - s.expNaqd;
 
@@ -1162,7 +1157,6 @@ function renderStats() {
     <button class="btn primary" onclick="go('sale')">🛒 Yangi sotuv</button></h1>
   ${backupWarn}
   ${(() => { const od = overdueList(); return od.length ? `<div class="warn">⏰ Qarzni qaytarish kuni keldi: ${od.slice(0, 5).map(x => `<b>${esc(x.c.name)}</b> (${x.d.text})`).join(', ')}${od.length > 5 ? ` va yana ${od.length - 5} ta` : ''}. <button class="btn sm" onclick="go('debtors')">Qarzdorlar</button></div>` : ''; })()}
-  ${bd.length ? `<div class="warn">🎂 Tug'ilgan kun yaqin: ${bd.map(x => `<b>${esc(x.c.name)}</b> (${x.in === 0 ? 'bugun' : x.in === 1 ? 'ertaga' : x.in + ' kundan keyin'})`).join(', ')}. Tabriklab, sovg'a yoki chegirma taklif qiling. <button class="btn sm" onclick="go('customers')">Mijozlar</button></div>` : ''}
   <div class="grid stats">
     ${stat('Bugungi savdo', money(s.revenue), `${s.count} ta chek · ${num(s.items)} dona · Kecha: ${money(y.revenue)}`, 'big')}
     ${stat('Bugungi sof foyda', money(s.net), `Yalpi foyda: ${money(s.gross)}<br>Xarajatlar: ${money(s.expenses)}`, 'big ' + (s.net >= 0 ? 'c-green' : 'c-red'))}
@@ -1172,7 +1166,7 @@ function renderStats() {
     ${stat('Bugun qarzga sotildi', money(s.debt), '', 'c-orange')}
   </div>
   <div class="grid stats">
-    ${shc ? stat('Kassadagi naqd (smena)', money(shc.expected), `Smena ${fmtDT(sh.open).slice(11)} dan ochiq`, 'c-gold') : stat('Kassadagi naqd (bugun)', money(cashNaqd), "Naqd sotuv + naqd qarz to'lovi − naqd xarajat", 'c-gold')}
+    ${stat('Kassadagi naqd (bugun)', money(cashNaqd), "Naqd sotuv + naqd qarz to'lovi − naqd xarajat", 'c-gold')}
     ${stat("Bugungi qarz to'lovlari", money(s.pay), `Naqd ${num(s.payNaqd)} · Plastik ${num(s.payPlastik)} · Click ${num(s.payClick)}`, 'c-green')}
     ${stat('Jami qarzdorlik', money(debt.total), `${debt.count} ta qarzdor`, 'c-red')}
     ${stat('Ombordagi tovar qiymati', money(stockVal), `${num(stockQty)} dona · tannarx bo'yicha`)}
@@ -1208,9 +1202,8 @@ function renderStats() {
 let cart = [];
 function renderSale() {
   const custOpts = db.customers.slice().sort(byName).map(c => `<option value="${c.id}">${esc(c.name)}${c.phone ? ' — ' + esc(c.phone) : ''}</option>`).join('');
-  const sh = openShift();
-  content.innerHTML = `${sh ? '' : `<div class="warn">🧮 Kassa smenasi ochilmagan. Kun boshida smenani oching — kechqurun kassadagi pul bilan solishtirish oson bo'ladi. <button class="btn sm" onclick="go('kassa')">Smenani ochish</button></div>`}
-  <div class="pos${sh ? '' : ' with-warn'}">
+  content.innerHTML = `
+  <div class="pos">
     <div class="card pos-left">
       <input id="posSearch" class="input" style="font-size:15px;padding:11px 12px" placeholder="${isTouch ? '🔍 Tovar yoki shtrix-kod' : '🔍 Tovar nomi, brend yoki shtrix-kod  (Enter — savatga qo\'shish)'}" autocomplete="off">
       <div id="posList" class="pos-list"></div>
@@ -1224,8 +1217,8 @@ function renderSale() {
       </div>
       <div class="custbox" id="custBox">
         <div class="debt-title">📒 Qarzdor ma'lumotlari</div>
-        <select id="custSel" class="input" style="width:100%"><option value="">👤 Mijoz (ixtiyoriy — bonus uchun)</option><option value="__new">➕ Yangi mijoz</option>${custOpts}</select>
-        <div id="newCust" class="row2" style="display:none;margin-top:8px"><input id="ncName" class="input" placeholder="Ism familiya *" autocomplete="off"><input id="ncPhone" class="input" type="tel" inputmode="tel" placeholder="Telefon raqami" autocomplete="off"></div>
+        <select id="custSel" class="input" style="width:100%"><option value="">👤 Qarzdorni tanlang yoki yangisini kiriting</option><option value="__new">➕ Yangi qarzdor</option>${custOpts}</select>
+        <div id="newCust" class="row2" style="display:none;margin-top:8px"><input id="ncName" class="input" placeholder="Ism familiya *" autocomplete="off"><input id="ncPhone" class="input" type="tel" inputmode="tel" placeholder="Telefon raqami *" autocomplete="off"></div>
         <div id="dueRow" class="due-row" style="display:none">
           <label for="cDue">📅 Qarzni qaytarish kuni *</label>
           <div class="due-in"><input id="cDue" class="input" type="date" min="${today()}">
@@ -1367,12 +1360,10 @@ function setSaleMode(m, silent) {
   const box = $('#custBox'), sel = $('#custSel'); if (!box) return;
   const debt = saleMode === 'debt';
   box.classList.toggle('debt', debt);
-  sel.options[0].textContent = debt ? '👤 Qarzdorni tanlang yoki yangisini kiriting' : '👤 Mijoz (ixtiyoriy — bonus uchun)';
-  sel.options[1].textContent = debt ? '➕ Yangi qarzdor' : '➕ Yangi mijoz';
-  $('#ncPhone').placeholder = debt ? 'Telefon raqami *' : 'Telefon raqami';
+  box.style.display = debt ? '' : 'none';   // to'liq to'lovda mijoz so'ralmaydi
   $('#dueRow').style.display = debt ? '' : 'none';
   if (debt && !sel.value) { sel.value = '__new'; $('#newCust').style.display = 'grid'; if (!silent && !isTouch) $('#ncName').focus(); }
-  if (!debt) $('#cDue').value = '';
+  if (!debt) { $('#cDue').value = ''; sel.value = ''; $('#newCust').style.display = 'none'; $('#ncName').value = ''; $('#ncPhone').value = ''; }
   recalc();
 }
 function setDue(n) { const e = $('#cDue'); if (e) e.value = addDays(today(), n); }
@@ -1691,7 +1682,7 @@ const supName = id => db.suppliers.find(s => s.id === id)?.name || '';
 function renderInTable() {
   const list = db.stockIns.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   $('#inBox').innerHTML = list.length ? `<div class="tbl-wrap" style="max-height:420px"><table><thead><tr><th>Sana</th><th>Tovar</th><th class="r">Soni</th><th class="r">Narx</th><th class="r">Summa</th><th>Kimdan</th><th></th></tr></thead><tbody>
-    ${list.map(x => { const p = prod(x.pid); return `<tr><td class="small">${fmtDT(x.date)}</td><td>${esc(p?.name || x.name)}${x.note ? `<br><span class="small muted">${esc(x.note)}</span>` : ''}</td><td class="r"><b>+${fq(x.qty, x.unit || U(p))}</b></td>
+    ${list.map(x => { const p = prod(x.pid); return `<tr><td class="small">${fmtDT(x.date)}</td><td>${esc(p?.name || x.name)}${x.note ? `<br><span class="small muted">${esc(x.note)}</span>` : ''}</td><td class="r"><b>+${inQtyText({...x, unit: x.unit || U(p)})}</b></td>
       <td class="r">${num(x.cost)}${x.costUsd ? `<br><span class="small muted">${x.costUsd} $</span>` : ''}</td><td class="r">${num(x.qty * x.cost)}</td><td class="small">${esc(supName(x.supplierId) || x.supplier || '')}</td>
       <td><div class="acts"><button class="btn sm danger" onclick="deleteStockIn('${x.id}')" title="Kirimni bekor qilish">✕</button></div></td></tr>`; }).join('')}
     </tbody></table></div>` : '<div class="card empty">Kirimlar yo\'q</div>';
@@ -1806,39 +1797,58 @@ function supplierOpts(sel) {
   return `<option value="">— ko'rsatilmagan —</option><option value="__new">➕ Yangi ta'minotchi</option>` +
     db.suppliers.slice().sort(byName).map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 }
+/* Tovar qabul qilish: ta'minotchidan nima, qancha (dona, pachka, blok, kg ...) va qanchadan olingani */
+const RECV_UNITS = ['dona', 'pachka', 'blok', 'quti', 'kg', 'juft', 'ml', 'litr'];
+const inQtyText = x => x.inUnit && x.inUnit !== (x.unit || 'dona') ? `${String(x.inQty).replace('.', ',')} ${x.inUnit} (${fq(x.qty, x.unit || 'dona')})` : fq(x.qty, x.unit || 'dona');
 function stockInForm(pid, sid) {
   const list = db.products.filter(p => !isKit(p));
-  if (!list.length) return toast("Avval tovar qo'shing", 'err');
   const opts = list.sort(byName).map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.name)}${isMl(p) ? ' (quyma, ml)' : volText(p) ? ' (' + volText(p) + ')' : ''}</option>`).join('');
-  openModal('📥 Tovar qabul qilish (kirim)', `<div class="form-grid">
-    <div class="field full"><label>Tovar *</label><select id="si_p" class="input">${opts}</select></div>
-    <div class="field"><label id="si_ql">Soni *</label><input id="si_q" class="input" type="number" min="1"></div>
+  const sName = sid ? supName(sid) : '';
+  openModal(sName ? `📥 ${sName} — tovar qabul qilish` : '📥 Tovar qabul qilish (kirim)', `<div class="form-grid">
+    <div class="field full"><label>Tovar *</label><select id="si_p" class="input">${opts}<option value="__new" ${list.length ? '' : 'selected'}>➕ Yangi tovar (ro'yxatda yo'q)</option></select></div>
+    <div class="field full" id="si_newP" style="display:none"><div class="row2"><input id="si_pn" class="input" placeholder="Yangi tovar nomi *"><input id="si_pb" class="input" placeholder="Brend"></div></div>
+    <div class="field"><label>Soni *</label><div style="display:flex;gap:6px"><input id="si_q" class="input" inputmode="decimal" style="flex:1" placeholder="Masalan: 5"><select id="si_u" class="input" title="Qanday o'lchovda olindi">${RECV_UNITS.map(u => `<option>${u}</option>`).join('')}</select></div></div>
+    <div class="field" id="si_perF" style="display:none"><label id="si_perL">1 pachkada nechta dona? *</label><input id="si_per" class="input" inputmode="decimal" placeholder="Masalan: 10"></div>
     <div class="field"><label>Valyuta</label><select id="si_cur" class="input"><option value="uzs">so'm</option><option value="usd" ${rate() ? '' : 'disabled'}>AQSH dollari ($)${rate() ? ' — 1 $ = ' + num(rate()) : ' — avval kursni kiriting'}</option></select></div>
-    <div class="field"><label id="si_cl">Kelish narxi, 1 dona *</label><input id="si_c" class="input" type="number" min="0" step="any"></div>
-    <div class="field"><label id="si_tl">yoki jami summa</label><input id="si_t" class="input" type="number" min="0" step="any"></div>
-    <div class="field"><label id="si_prl">Sotuv narxi (so'm)</label><input id="si_pr" class="input" type="number" min="0"></div>
+    <div class="field"><label id="si_cl">Kelish narxi, 1 dona *</label><input id="si_c" class="input" inputmode="decimal"></div>
+    <div class="field"><label id="si_tl">yoki jami summa</label><input id="si_t" class="input" inputmode="decimal"></div>
+    <div class="field"><label id="si_prl">Sotuv narxi (so'm)</label><input id="si_pr" class="input" inputmode="decimal"></div>
     <div class="field"><label>Ta'minotchi</label><select id="si_s" class="input">${supplierOpts(sid)}</select></div>
     <div class="field full" id="si_newS" style="display:none"><div class="row2"><input id="si_sn" class="input" placeholder="Ta'minotchi nomi *"><input id="si_sp" class="input" placeholder="Telefon"></div></div>
-    <div class="field" id="si_paidF"><label>Hozir to'landi (so'm)</label><input id="si_paid" class="input" type="number" min="0" placeholder="To'liq to'lansa — jami summa"></div>
+    <div class="field" id="si_paidF"><label>Hozir to'landi (so'm)</label><input id="si_paid" class="input" inputmode="decimal" placeholder="To'liq to'lansa — jami summa"></div>
     <div class="field" id="si_pmF"><label>To'lov turi</label><select id="si_pm" class="input">${Object.keys(METHODS).map(m => `<option value="${m}">${MICON[m]} ${METHODS[m]}</option>`).join('')}</select></div>
-    <div class="field full"><label>Izoh</label><input id="si_n" class="input"></div>
+    <div class="field full"><label>Izoh</label><input id="si_n" class="input" placeholder="Masalan: faktura № 125"></div>
     <div class="field full small" id="si_info"></div>
   </div>`, `<button class="btn" onclick="closeModal()">Bekor qilish</button><button class="btn primary" onclick="saveStockIn()">📥 Qabul qilish</button>`, true);
   const usd = () => $('#si_cur').value === 'usd';
+  const P = () => $('#si_p').value === '__new' ? null : prod($('#si_p').value);
+  const base = () => P() ? U(P()) : 'dona';                          // omborda qaysi birlikda hisoblanadi
+  const per = () => $('#si_u').value === base() ? 1 : (parseNum($('#si_per').value) || 0);
   const info = () => {
-    const p = prod($('#si_p').value), q = parseNum($('#si_q').value), c = parseNum($('#si_c').value), u = U(p);
+    const p = P(), q = parseNum($('#si_q').value), c = parseNum($('#si_c').value), u = $('#si_u').value, b = base(), k = per();
     const sum = usd() ? Math.round(q * c * rate()) : Math.round(q * c);
     const sel = $('#si_s').value, debtNote = sel && sum ? (() => { const pd = parseNum($('#si_paid').value); return pd < sum ? ` · <span class="red-t">Ta'minotchiga qarz: ${money(sum - pd)}</span>` : ''; })() : '';
-    $('#si_info').innerHTML = `<span class="muted">Hozirgi qoldiq: ${fq(p.qty, u)}. Narx farq qilsa, tannarx o'rtacha qiymat bo'yicha qayta hisoblanadi.</span>${sum ? `<br>Jami: <b>${money(sum)}</b>${usd() ? ` (${num(q * c)} $)` : ''}${debtNote}` : ''}`;
+    const add = q && k ? `<br>Omborga qo'shiladi: <b>+${fq(+(q * k).toFixed(3), b)}</b>${u !== b && sum ? ` · 1 ${b} tannarxi ≈ ${money(Math.round(sum / (q * k)))}` : ''}` : '';
+    $('#si_info').innerHTML = `<span class="muted">${p ? `Hozirgi qoldiq: ${fq(p.qty, b)}. Narx farq qilsa, tannarx o'rtacha qiymat bo'yicha qayta hisoblanadi.` : 'Yangi tovar omborga «dona» hisobida qo\'shiladi.'}</span>${add}${sum ? `<br>Jami: <b>${money(sum)}</b>${usd() ? ` (${num(q * c)} $)` : ''}${debtNote}` : ''}`;
   };
-  const fill = () => {
-    const p = prod($('#si_p').value), u = U(p), cur = usd() ? '$' : "so'm";
-    $('#si_ql').textContent = `Soni (${u}) *`;
+  const unitUi = () => {
+    const u = $('#si_u').value, b = base(), cur = usd() ? '$' : "so'm", same = u === b;
+    $('#si_perF').style.display = same ? 'none' : '';
+    $('#si_perL').textContent = `1 ${u}da nechta ${b}? *`;
+    if (!same && !$('#si_per').value) $('#si_per').value = u === 'litr' && b === 'ml' ? 1000 : u === 'juft' ? 2 : '';
     $('#si_cl').textContent = `Kelish narxi, 1 ${u} (${cur}) *`;
     $('#si_tl').textContent = `yoki jami summa (${cur})`;
-    $('#si_prl').textContent = isMl(p) ? "1 ml sotuv narxi (so'm)" : "Sotuv narxi (so'm)";
-    $('#si_c').value = usd() ? (rate() ? +(p.cost / rate()).toFixed(2) : '') : p.cost; $('#si_pr').value = p.price; $('#si_t').value = '';
     info();
+  };
+  const fill = () => {
+    const p = P(), isNew = !p;
+    $('#si_newP').style.display = isNew ? '' : 'none';
+    $('#si_u').value = isNew ? 'dona' : U(p); $('#si_per').value = '';
+    $('#si_prl').textContent = p && isMl(p) ? "1 ml sotuv narxi (so'm)" : "Sotuv narxi, 1 dona (so'm)";
+    $('#si_c').value = p ? (usd() ? (rate() ? +(p.cost / rate()).toFixed(2) : '') : p.cost) : '';
+    $('#si_pr').value = p ? p.price : ''; $('#si_t').value = '';
+    if (isNew && !isTouch) setTimeout(() => $('#si_pn').focus(), 30);
+    unitUi();
   };
   const supUi = () => {
     const v = $('#si_s').value;
@@ -1846,37 +1856,55 @@ function stockInForm(pid, sid) {
     $('#si_paidF').style.display = $('#si_pmF').style.display = v ? '' : 'none';
     info();
   };
-  $('#si_p').onchange = fill; $('#si_cur').onchange = fill; $('#si_s').onchange = supUi;
-  $('#si_q').oninput = () => { const q = parseNum($('#si_q').value), t = parseNum($('#si_t').value); if (t && q) $('#si_c').value = +(t / q).toFixed(usd() ? 4 : 0); info(); };
+  const fromTotal = () => { const q = parseNum($('#si_q').value), t = parseNum($('#si_t').value); if (t && q) $('#si_c').value = +(t / q).toFixed(usd() ? 4 : 0); };
+  $('#si_p').onchange = fill; $('#si_cur').onchange = () => { const p = P(); if (p) $('#si_c').value = usd() ? (rate() ? +(p.cost / rate()).toFixed(2) : '') : p.cost; unitUi(); };
+  $('#si_u').onchange = () => { $('#si_per').value = ''; $('#si_c').value = ''; unitUi(); };
+  $('#si_s').onchange = supUi; $('#si_per').oninput = info;
+  $('#si_q').oninput = () => { fromTotal(); info(); };
   $('#si_c').oninput = () => { $('#si_t').value = ''; info(); };
-  $('#si_t').oninput = () => { const q = parseNum($('#si_q').value), t = parseNum($('#si_t').value); if (q) $('#si_c').value = +(t / q).toFixed(usd() ? 4 : 0); info(); };
+  $('#si_t').oninput = () => { fromTotal(); info(); };
   $('#si_paid').oninput = info;
   fill(); supUi();
-  setTimeout(() => $('#si_q')?.focus(), 40);
+  if (!isTouch) setTimeout(() => (list.length ? $('#si_q') : $('#si_pn'))?.focus(), 40);
 }
 function saveStockIn() {
-  const p = prod($('#si_p').value), qty = Math.floor(parseNum($('#si_q').value)), cin = parseNum($('#si_c').value), usd = $('#si_cur').value === 'usd';
-  if (!p) return toast('Tovarni tanlang', 'err');
-  if (qty <= 0) return toast('Sonini kiriting', 'err');
+  const isNew = $('#si_p').value === '__new';
+  let p = isNew ? null : prod($('#si_p').value);
+  const inQty = parseNum($('#si_q').value), inUnit = $('#si_u').value, cin = parseNum($('#si_c').value), usd = $('#si_cur').value === 'usd';
+  if (!isNew && !p) return toast('Tovarni tanlang', 'err');
+  if (isNew && !$('#si_pn').value.trim()) { $('#si_pn').focus(); return toast('Yangi tovar nomini kiriting', 'err'); }
+  const b = p ? U(p) : 'dona';
+  const k = inUnit === b ? 1 : parseNum($('#si_per').value);
+  if (inQty <= 0) { $('#si_q').focus(); return toast('Sonini kiriting', 'err'); }
+  if (k <= 0) { $('#si_per').focus(); return toast(`1 ${inUnit}da nechta ${b} borligini kiriting`, 'err'); }
+  const qty = +(inQty * k).toFixed(3);                       // ombordagi birlikda (dona / ml)
+  if (b !== 'ml' && Math.abs(qty - Math.round(qty)) > 1e-9) { $('#si_q').focus(); return toast(`Omborga butun son ${b} qo'shilishi kerak (hozir ${String(qty).replace('.', ',')})`, 'err'); }
   if (usd && !rate()) return toast('Avval dollar kursini kiriting', 'err');
-  const cost = usd ? Math.round(cin * rate()) : Math.round(cin);
+  const sumUzs = usd ? Math.round(inQty * cin * rate()) : Math.round(inQty * cin);
+  const cost = Math.round(sumUzs / qty);                      // 1 dona (ml) tannarxi
   let supplierId = $('#si_s').value || null;
   if (supplierId === '__new') {
     const n = $('#si_sn').value.trim(); if (!n) { $('#si_sn').focus(); return toast("Ta'minotchi nomini kiriting", 'err'); }
     const s = {id: uid(), name: n, phone: $('#si_sp').value.trim(), note: '', created: nowLocal()}; db.suppliers.push(s); supplierId = s.id;
   }
+  const np = parseNum($('#si_pr').value);
+  if (isNew) {
+    p = {id: uid(), name: $('#si_pn').value.trim(), brand: $('#si_pb').value.trim(), category: '', volume: '', barcode: '', cost, price: np || 0, qty: 0, minQty: 2, created: nowLocal()};
+    db.products.push(p);
+  }
   const old = Math.max(0, p.qty);
   p.cost = old > 0 ? Math.round((old * p.cost + qty * cost) / (old + qty)) : cost;
   p.qty += qty;
-  const np = parseNum($('#si_pr').value); if (np > 0) p.price = np;
-  const si = {id: uid(), date: nowLocal(), pid: p.id, name: p.name, qty, cost, unit: U(p), supplierId, supplier: supplierId ? supName(supplierId) : '', note: $('#si_n').value.trim()};
-  if (usd) { si.costUsd = cin; si.rate = rate(); }
+  if (np > 0) p.price = np;
+  const si = {id: uid(), date: nowLocal(), pid: p.id, name: p.name, qty, cost, unit: b, supplierId, supplier: supplierId ? supName(supplierId) : '', note: $('#si_n').value.trim()};
+  if (inUnit !== b) { si.inQty = inQty; si.inUnit = inUnit; si.per = k; }
+  if (usd) { si.costUsd = +(cin / k).toFixed(4); si.rate = rate(); }
   db.stockIns.push(si);
   const paid = supplierId ? Math.min(parseNum($('#si_paid').value), qty * cost) : 0;
   if (paid > 0) db.supPayments.push({id: uid(), date: nowLocal(), supplierId, amount: paid, method: $('#si_pm').value, note: 'Kirim vaqtida', stockInId: si.id});
   save(); closeModal();
   const left = supplierId ? qty * cost - paid : 0;
-  toast(`${p.name}: +${fq(qty, U(p))} qabul qilindi` + (left > 0 ? `. Ta'minotchiga qarz: ${money(left)}` : '')); rerender();
+  toast(`${p.name}: +${inQtyText(si)} qabul qilindi` + (left > 0 ? `. Ta'minotchiga qarz: ${money(left)}` : '') + (isNew && !np ? ". Sotuv narxini Omborda kiriting" : '')); rerender();
 }
 async function deleteStockIn(id) {
   const x = db.stockIns.find(s => s.id === id); if (!x) return;
@@ -2247,7 +2275,7 @@ function renderSuppliers() {
     const d = supDebt(s.id), last = db.stockIns.filter(x => x.supplierId === s.id).reduce((a, x) => x.date > a ? x.date : a, '');
     return {s, ...d, last};
   }).sort((a, b) => b.left - a.left || byName(a.s, b.s));
-  content.innerHTML = `<h1>Ta'minotchilar<span class="spacer"></span><button class="btn" onclick="stockInForm()">📥 Kirim</button><button class="btn primary" onclick="supplierForm()">➕ Ta'minotchi qo'shish</button></h1>
+  content.innerHTML = `<h1>Ta'minotchilar<span class="spacer"></span><button class="btn primary" onclick="stockInForm()">📥 Tovar qabul qilish</button><button class="btn" onclick="supplierForm()">➕ Ta'minotchi qo'shish</button></h1>
   <div class="grid stats">
     ${stat("Ta'minotchilarga qarzimiz", money(t.total), `${t.count} ta ta'minotchiga`, 'c-red big')}
     ${stat("Ta'minotchilar", db.suppliers.length + ' ta')}
@@ -2256,7 +2284,7 @@ function renderSuppliers() {
   ${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Ta'minotchi</th><th>Telefon</th><th class="r">Olingan tovar</th><th class="r">To'langan</th><th class="r">Qarzimiz</th><th>Oxirgi kirim</th><th></th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><b>${esc(r.s.name)}</b>${r.s.note ? `<br><span class="small muted">${esc(r.s.note)}</span>` : ''}</td><td>${esc(r.s.phone || '')}</td>
       <td class="r">${num(r.taken)}</td><td class="r green-t">${num(r.paid)}</td><td class="r"><b class="${r.left > 0 ? 'red-t' : 'green-t'}">${num(r.left)}</b></td><td class="small">${r.last ? fmtDate(r.last) : '—'}</td>
-      <td><div class="acts">${r.left > 0 ? `<button class="btn sm green" onclick="supPayForm('${r.s.id}')">💰 To'lash</button>` : ''}<button class="btn sm" onclick="stockInForm(null,'${r.s.id}')" title="Shu ta'minotchidan kirim">📥</button>
+      <td><div class="acts">${r.left > 0 ? `<button class="btn sm green" onclick="supPayForm('${r.s.id}')">💰 To'lash</button>` : ''}<button class="btn sm primary" onclick="stockInForm(null,'${r.s.id}')" title="Shu ta'minotchidan tovar qabul qilish">📥 Tovar oldim</button>
         <button class="btn sm" onclick="supHistory('${r.s.id}')">📄 Tarix</button><button class="btn sm" onclick="supplierForm('${r.s.id}')" title="Tahrirlash">✏️</button><button class="btn sm danger" onclick="deleteSupplier('${r.s.id}')" title="O'chirish">🗑</button></div></td></tr>`).join('')}
     </tbody></table></div>` : `<div class="card empty">Hali ta'minotchilar yo'q.<br><span class="small">Tovar qabul qilganda (Ombor → Kirim) ta'minotchini tanlasangiz, unga qancha qarzingiz borligi shu yerda hisoblanadi.</span><br><br><button class="btn primary" onclick="supplierForm()">➕ Ta'minotchi qo'shish</button></div>`}`;
 }
@@ -2313,7 +2341,7 @@ function supHistory(sid) {
     <div class="grid stats" style="grid-template-columns:repeat(3,1fr)">${stat('Olingan tovar', money(d.taken), '', 'c-blue')}${stat("To'langan", money(d.paid), '', 'c-green')}${stat('Qarzimiz', money(d.left), '', 'c-red')}</div>
     ${s.phone ? `<div class="muted" style="margin-bottom:10px">📞 ${esc(s.phone)}</div>` : ''}
     ${ev.length ? `<div class="tbl-wrap"><table><thead><tr><th>Sana</th><th>Tafsilot</th><th class="r">Olindi (+)</th><th class="r">To'landi (−)</th><th></th></tr></thead><tbody>
-    ${ev.map(e => e.in ? `<tr><td class="small">${fmtDT(e.date)}</td><td>${e.in.oldDebt ? 'Eski qarz' : `${esc(e.in.name)}: ${fq(e.in.qty, e.in.unit || 'dona')} × ${num(e.in.cost)}${e.in.costUsd ? ` (${e.in.costUsd} $)` : ''}`}</td><td class="r red-t">${num(e.in.qty * e.in.cost)}</td><td></td><td></td></tr>`
+    ${ev.map(e => e.in ? `<tr><td class="small">${fmtDT(e.date)}</td><td>${e.in.oldDebt ? 'Eski qarz' : `${esc(e.in.name)}: <b>${inQtyText(e.in)}</b> × ${num(e.in.inUnit ? Math.round(e.in.cost * e.in.per) : e.in.cost)}${e.in.costUsd ? ` (${e.in.costUsd} $)` : ''}${e.in.note ? ` <span class="small muted">(${esc(e.in.note)})</span>` : ''}`}</td><td class="r red-t">${num(e.in.qty * e.in.cost)}</td><td></td><td></td></tr>`
       : `<tr><td class="small">${fmtDT(e.date)}</td><td>To'lov: ${MICON[e.p.method]} ${METHODS[e.p.method]}${e.p.note ? ` <span class="small muted">(${esc(e.p.note)})</span>` : ''}</td><td></td><td class="r green-t">${num(e.p.amount)}</td>
         <td>${e.p.stockInId ? '' : `<button class="btn sm danger" onclick="delSupPayment('${e.p.id}','${sid}')" title="O'chirish">✕</button>`}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="empty">Tarix bo\'sh</div>'}`,
