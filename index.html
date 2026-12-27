@@ -151,6 +151,9 @@ td .acts{display:flex;gap:4px;justify-content:flex-end;flex-wrap:nowrap}
 .debtbox{background:var(--orange-l);border:1px solid var(--orange-line);border-radius:10px;padding:10px;margin-bottom:6px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .custbox{margin-top:8px}
+.due-row{margin-top:8px;padding:8px 10px;border:1px dashed var(--orange-line);background:var(--orange-l);border-radius:10px}
+.due-row label{display:block;font-weight:600;font-size:13px;margin-bottom:6px;color:var(--orange-text)}
+.due-in{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.due-in .input{flex:1;min-width:140px}
 #custSel.need{border-color:var(--red);box-shadow:0 0 0 3px var(--red-l)}
 .pos.with-warn{height:calc(100vh - 110px)}
 .ml-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -811,6 +814,17 @@ function totalDebtInfo() {
   for (const c of db.customers) { const l = custDebt(c.id).left; if (l > 0) { total += l; count++; } }
   return {total, count};
 }
+/* Qarzni qaytarish kuni (mijoz va'da qilgan sana) */
+function dueInfo(c) {
+  if (!c || !c.dueDate || custDebt(c.id).left <= 0) return null;
+  const n = Math.round((new Date(c.dueDate + 'T00:00') - new Date(today() + 'T00:00')) / 864e5);
+  return {n, late: n < 0, text: n < 0 ? `${-n} kun o'tdi` : n === 0 ? 'bugun' : n === 1 ? 'ertaga' : `${n} kun qoldi`};
+}
+function dueTag(c) {
+  const d = dueInfo(c); if (!d) return '<span class="muted small">—</span>';
+  return `${fmtDate(c.dueDate)}<br><span class="tag ${d.late ? 'red' : d.n <= 1 ? 'orange' : 'green'}">${d.late ? '⚠ ' : ''}${d.text}</span>`;
+}
+const overdueList = () => db.customers.map(c => ({c, d: dueInfo(c)})).filter(x => x.d && x.d.n <= 0).sort((a, b) => a.d.n - b.d.n);
 const isLow = p => p.qty > 0 && p.qty <= (p.minQty || 0);
 function qtyTag(p) {
   const c = p.qty <= 0 ? 'red' : isLow(p) ? 'orange' : 'green';
@@ -1138,6 +1152,7 @@ function renderStats() {
   <h1>Statistika <span class="muted small" style="font-weight:400">${fmtDate(t)}</span><span class="spacer"></span>
     <button class="btn primary" onclick="go('sale')">🛒 Yangi sotuv</button></h1>
   ${backupWarn}
+  ${(() => { const od = overdueList(); return od.length ? `<div class="warn">⏰ Qarzni qaytarish kuni keldi: ${od.slice(0, 5).map(x => `<b>${esc(x.c.name)}</b> (${x.d.text})`).join(', ')}${od.length > 5 ? ` va yana ${od.length - 5} ta` : ''}. <button class="btn sm" onclick="go('debtors')">Qarzdorlar</button></div>` : ''; })()}
   ${bd.length ? `<div class="warn">🎂 Tug'ilgan kun yaqin: ${bd.map(x => `<b>${esc(x.c.name)}</b> (${x.in === 0 ? 'bugun' : x.in === 1 ? 'ertaga' : x.in + ' kundan keyin'})`).join(', ')}. Tabriklab, sovg'a yoki chegirma taklif qiling. <button class="btn sm" onclick="go('customers')">Mijozlar</button></div>` : ''}
   <div class="grid stats">
     ${stat('Bugungi savdo', money(s.revenue), `${s.count} ta chek · ${num(s.items)} dona · Kecha: ${money(y.revenue)}`, 'big')}
@@ -1197,6 +1212,11 @@ function renderSale() {
       <div class="custbox">
         <select id="custSel" class="input" style="width:100%"><option value="">👤 Mijoz (ixtiyoriy — bonus va qarz uchun)</option><option value="__new">➕ Yangi mijoz</option>${custOpts}</select>
         <div id="newCust" class="row2" style="display:none;margin-top:8px"><input id="ncName" class="input" placeholder="Ism familiya *"><input id="ncPhone" class="input" placeholder="Telefon"></div>
+        <div id="dueRow" class="due-row" style="display:none">
+          <label for="cDue">📅 Qarzni qaytarish kuni</label>
+          <div class="due-in"><input id="cDue" class="input" type="date" min="${today()}">
+            <button type="button" class="btn sm" onclick="setDue(7)">1 hafta</button><button type="button" class="btn sm" onclick="setDue(14)">2 hafta</button><button type="button" class="btn sm" onclick="setDue(30)">1 oy</button></div>
+        </div>
         <div id="custInfo" class="small" style="margin-top:6px"></div>
       </div>
       <div class="totals">
@@ -1308,10 +1328,11 @@ function setPrice(ix, v) { cart[ix].price = Math.max(0, parseNum(v)); renderCart
 function rmCart(ix) { cart.splice(ix, 1); renderCart(); }
 function clearCart() {
   cart = [];
-  ['cDisc', 'cBonus', 'p_naqd', 'p_plastik', 'p_click', 'saleNote', 'ncName', 'ncPhone'].forEach(id => { const e = $('#' + id); if (e) e.value = ''; });
+  ['cDisc', 'cBonus', 'p_naqd', 'p_plastik', 'p_click', 'saleNote', 'ncName', 'ncPhone', 'cDue'].forEach(id => { const e = $('#' + id); if (e) e.value = ''; });
   const cs = $('#custSel'); if (cs) { cs.value = ''; $('#newCust').style.display = 'none'; }
   renderCart();
 }
+function setDue(n) { const e = $('#cDue'); if (e) e.value = addDays(today(), n); }
 function selCustomer() { const v = $('#custSel')?.value; return v && v !== '__new' ? v : ''; }
 function recalc() {
   const v = id => { const e = $('#' + id); return e ? Math.max(0, parseNum(e.value)) : 0; };
@@ -1333,6 +1354,12 @@ function recalc() {
     } else ci.innerHTML = $('#custSel').value === '__new' ? '' : '<span class="muted">Mijoz tanlansa, unga bonus yoziladi va xaridlari tarixda saqlanadi</span>';
     const pi = $('#payInfo');
     $('#custSel').classList.toggle('need', cart.length > 0 && diff > 0 && !$('#custSel').value);
+    const dr = $('#dueRow'), showDue = cart.length > 0 && diff > 0;
+    if (dr && (dr.style.display !== 'none') !== showDue) {
+      dr.style.display = showDue ? '' : 'none';
+      const oc = cid && cust(cid);   // mijozning avvalgi va'dasi (muddati o'tmagan bo'lsa) taklif qilinadi
+      if (showDue && !$('#cDue').value && oc && oc.dueDate && oc.dueDate >= today()) $('#cDue').value = oc.dueDate;
+    }
     if (!cart.length) { pi.className = 'payinfo'; pi.textContent = ''; }
     else if (diff > 0) { pi.className = 'payinfo red'; pi.textContent = (paid > 0 ? 'Qolgan ' : "To'lov kiritilmagan — ") + money(diff) + ' qarzga yoziladi' + ($('#custSel').value ? '' : ' (yuqorida mijozni tanlang)'); }
     else if (diff < 0) { pi.className = 'payinfo green'; pi.textContent = 'Qaytim: ' + money(-diff); }
@@ -1356,6 +1383,7 @@ function doSell() {
   const c = recalc();
   for (const it of cart) if (!prod(it.pid)) return toast(`"${it.name}" ombordan o'chirilgan`, 'err');
   const sh = shortage(cartNeeds()); if (sh) return toast(shortMsg(sh), 'err');
+  if (c.diff > 0 && $('#cDue')?.value && $('#cDue').value < today()) { $('#cDue').focus(); return toast("Qarzni qaytarish kuni o'tib ketgan sana bo'lmasin", 'err'); }
   let naqd = c.naqd, change = 0, debt = 0, customerId = selCustomer() || null;
   if (c.diff < 0) {
     change = -c.diff;
@@ -1372,6 +1400,7 @@ function doSell() {
     debt = c.diff;
     if (!customerId) { $('#custSel').focus(); return toast(`${money(debt)} qarzga qolmoqda — qarzdor mijozni tanlang`, 'err'); }
   }
+  const dueDate = debt > 0 ? ($('#cDue')?.value || '') : '';
   const sale = {
     id: uid(), no: ++db.seq.sale, date: nowLocal(),
     items: cart.map(i => { const p = prod(i.pid); return {pid: i.pid, name: i.name, qty: i.qty, price: i.price, cost: p.cost, unit: i.unit, ...(isKit(p) ? {kit: p.kit.map(k => ({...k}))} : {})}; }),
@@ -1379,8 +1408,10 @@ function doSell() {
     paid: {naqd, plastik: c.plastik, click: c.click}, change, debt,
     bonusEarned: customerId ? bonusFor(c.total - debt) : 0,
     customerId, customerName: customerId ? cust(customerId).name : '', note: $('#saleNote').value.trim(),
-    sellerId: me.id, sellerName: me.name, shiftId: openShift()?.id || null
+    sellerId: me.id, sellerName: me.name, shiftId: openShift()?.id || null,
+    ...(dueDate ? {dueDate} : {})
   };
+  if (dueDate) cust(customerId).dueDate = dueDate;
   for (const it of sale.items) moveStock(it.pid, -it.qty, it.kit);
   db.sales.push(sale); save();
   cart = [];
@@ -1408,6 +1439,7 @@ function receiptHTML(s) {
       ${s.paid.click ? row('Click:', num(s.paid.click)) : ''}
       ${s.change ? row('Qaytim:', num(s.change)) : ''}
       ${s.debt ? row('Qarzga:', num(s.debt)) : ''}
+      ${s.debt && s.dueDate ? row('Qaytarish kuni:', fmtDate(s.dueDate)) : ''}
       ${cn ? row('Mijoz:', esc(cn)) : ''}
       ${s.bonusEarned ? row("Bonus qo'shildi:", '+' + num(s.bonusEarned)) : ''}
       ${s.customerId && (s.bonusEarned || s.bonusUsed) ? row('Bonus balansi:', num(custBonus(s.customerId))) : ''}
@@ -1956,6 +1988,7 @@ function renderDebtors() {
     ${stat('Bugun qarzga berildi', money(s.debt), '', 'c-orange')}
     ${stat('Bugun qaytarildi', money(s.pay), `Naqd ${num(s.payNaqd)} · Plastik ${num(s.payPlastik)} · Click ${num(s.payClick)}`, 'c-green')}
   </div>
+  ${(() => { const od = overdueList(); return od.length ? `<div class="warn">⏰ Qarzni qaytarish kuni keldi yoki o'tdi: ${od.map(x => `<b>${esc(x.c.name)}</b> (${x.d.text}, ${num(custDebt(x.c.id).left)})`).join(', ')}. Qo'ng'iroq qilib eslatib qo'ying.</div>` : ''; })()}
   <div class="toolbar">
     <input id="dQ" class="input grow" placeholder="🔍 Ism yoki telefon" value="${esc(debtQ)}">
     <label><input type="checkbox" id="dAll" ${debtAll ? 'checked' : ''}> Qarzi yo'q mijozlarni ham ko'rsatish</label>
@@ -1969,20 +2002,20 @@ function renderDebtTable() {
   const q = debtQ.trim().toLowerCase();
   const rows = db.customers.map(c => ({c, ...custDebt(c.id), last: lastActivity(c.id)}))
     .filter(r => (debtAll || r.left > 0) && (!q || (r.c.name + ' ' + (r.c.phone || '')).toLowerCase().includes(q)))
-    .sort((a, b) => b.left - a.left);
+    .sort((a, b) => { const da = dueInfo(a.c), dB = dueInfo(b.c); return ((dB?.late ? 1 : 0) - (da?.late ? 1 : 0)) || b.left - a.left; });
   let tt = 0, tp = 0, tl = 0;
   const html = rows.map(r => {
     tt += r.taken; tp += r.paid; tl += r.left;
     return `<tr><td><b>${esc(r.c.name)}</b>${r.c.note ? `<br><span class="small muted">${esc(r.c.note)}</span>` : ''}</td><td>${esc(r.c.phone || '')}</td>
       <td class="r">${num(r.taken)}</td><td class="r green-t">${num(r.paid)}</td>
-      <td class="r"><b class="${r.left > 0 ? 'red-t' : 'green-t'}">${num(r.left)}</b></td><td class="small">${fmtDT(r.last)}</td>
+      <td class="r"><b class="${r.left > 0 ? 'red-t' : 'green-t'}">${num(r.left)}</b></td><td class="small">${dueTag(r.c)}</td><td class="small">${fmtDT(r.last)}</td>
       <td><div class="acts">${r.left > 0 ? `<button class="btn sm green" onclick="payForm('${r.c.id}')">💰 To'lov</button>` : ''}
         <button class="btn sm" onclick="custHistory('${r.c.id}')">📄 Tarix</button>
         <button class="btn sm" onclick="customerForm('${r.c.id}')" title="Tahrirlash">✏️</button>
         <button class="btn sm danger" onclick="deleteCustomer('${r.c.id}')" title="O'chirish">🗑</button></div></td></tr>`;
   }).join('');
-  $('#debtBox2').innerHTML = rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Mijoz</th><th>Telefon</th><th class="r">Olingan qarz</th><th class="r">To'langan</th><th class="r">Qoldiq qarz</th><th>Oxirgi harakat</th><th></th></tr></thead>
-    <tbody>${html}</tbody><tfoot><tr><td colspan="2">Jami: ${rows.length} ta</td><td class="r">${num(tt)}</td><td class="r">${num(tp)}</td><td class="r">${num(tl)}</td><td colspan="2"></td></tr></tfoot></table></div>`
+  $('#debtBox2').innerHTML = rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Mijoz</th><th>Telefon</th><th class="r">Olingan qarz</th><th class="r">To'langan</th><th class="r">Qoldiq qarz</th><th>Qaytarish kuni</th><th>Oxirgi harakat</th><th></th></tr></thead>
+    <tbody>${html}</tbody><tfoot><tr><td colspan="2">Jami: ${rows.length} ta</td><td class="r">${num(tt)}</td><td class="r">${num(tp)}</td><td class="r">${num(tl)}</td><td colspan="3"></td></tr></tfoot></table></div>`
     : `<div class="card empty">${db.customers.length ? 'Qarzdorlar yo\'q 👍' : "Hali mijozlar yo'q. Qarzga sotuvda yoki «Mijoz qo'shish» tugmasi orqali qo'shiladi."}</div>`;
 }
 function customerForm(id) {
@@ -1991,13 +2024,14 @@ function customerForm(id) {
     <div class="field full"><label>Ism familiya *</label><input id="cf_n" class="input" value="${esc(c.name)}"></div>
     <div class="field"><label>Telefon</label><input id="cf_p" class="input" value="${esc(c.phone)}" placeholder="+998"></div>
     <div class="field"><label>Tug'ilgan kuni</label><input id="cf_b" class="input" type="date" value="${esc(c.birthday || '')}"></div>
+    <div class="field"><label>Qarzni qaytarish kuni</label><input id="cf_due" class="input" type="date" value="${esc(c.dueDate || '')}"></div>
     <div class="field full"><label>Izoh (yoqtirgan hidlari va h.k.)</label><input id="cf_note" class="input" value="${esc(c.note)}"></div>
     ${id ? '' : `<div class="field full"><label>Eski qarz (bo'lsa), so'm</label><input id="cf_debt" class="input" type="number" min="0" placeholder="0"><span class="small muted">Dastur ishlatilishidan oldingi qarzni kiritish uchun</span></div>`}
   </div>`, `<button class="btn" onclick="closeModal()">Bekor qilish</button><button class="btn primary" onclick="saveCustomer('${id || ''}')">💾 Saqlash</button>`);
 }
 function saveCustomer(id) {
   const name = $('#cf_n').value.trim(); if (!name) return toast('Ismni kiriting', 'err');
-  const data = {name, phone: $('#cf_p').value.trim(), note: $('#cf_note').value.trim(), birthday: $('#cf_b').value || ''};
+  const data = {name, phone: $('#cf_p').value.trim(), note: $('#cf_note').value.trim(), birthday: $('#cf_b').value || '', dueDate: $('#cf_due').value || ''};
   if (id) Object.assign(cust(id), data);
   else {
     const c = {id: uid(), ...data, created: nowLocal()}; db.customers.push(c);
@@ -2020,7 +2054,9 @@ function payForm(cid) {
   <div class="form-grid">
     <div class="field"><label>To'lov summasi (so'm) *</label><input id="pf_a" class="input" type="number" min="0" value="${Math.max(0, d.left)}"></div>
     <div class="field"><label>To'lov turi</label><select id="pf_m" class="input">${Object.keys(METHODS).map(m => `<option value="${m}">${MICON[m]} ${METHODS[m]}</option>`).join('')}</select></div>
-    <div class="field full"><label>Izoh</label><input id="pf_n" class="input"></div>
+    <div class="field"><label>Izoh</label><input id="pf_n" class="input"></div>
+    <div class="field"><label>Qolgan qarzni qaytarish kuni</label><input id="pf_due" class="input" type="date" min="${today()}" value="${c.dueDate && c.dueDate >= today() ? c.dueDate : ''}"></div>
+    ${c.dueDate ? `<div class="field full small muted">Avvalgi va'da: ${fmtDate(c.dueDate)}${dueInfo(c)?.late ? ' — <span class="red-t">muddati o\'tgan</span>' : ''}. Qisman to'lasa, yangi sanani belgilang.</div>` : ''}
   </div>`, `<button class="btn" onclick="closeModal()">Bekor qilish</button><button class="btn green" onclick="savePay('${cid}')">💰 To'lovni qabul qilish</button>`);
   setTimeout(() => $('#pf_a')?.select(), 40);
 }
@@ -2029,6 +2065,8 @@ async function savePay(cid) {
   if (a <= 0) return toast('Summani kiriting', 'err');
   if (a > d.left && !await ask(`Summa qarzdan ${money(a - d.left)} ko'p. Baribir saqlansinmi?`, {ok: "Saqlash"})) return;
   db.payments.push({id: uid(), date: nowLocal(), customerId: cid, amount: a, method: $('#pf_m').value, note: $('#pf_n').value.trim()});
+  const c = cust(cid), nd = $('#pf_due').value;
+  if (a >= d.left) c.dueDate = ''; else if (nd) c.dueDate = nd;   // to'liq to'lansa — muddat yopiladi
   save(); closeModal(); toast(`${money(a)} qabul qilindi. Qolgan qarz: ${money(d.left - a)}`); rerender();
 }
 function custHistory(cid) {
@@ -2040,7 +2078,7 @@ function custHistory(cid) {
   ].sort((a, b) => b.date.localeCompare(a.date));
   openModal(`📄 ${c.name} — qarz tarixi`, `
     <div class="grid stats" style="grid-template-columns:repeat(3,1fr)">${stat('Olingan qarz', money(d.taken), '', 'c-orange')}${stat("To'langan", money(d.paid), '', 'c-green')}${stat('Qoldiq', money(d.left), '', 'c-red')}</div>
-    ${c.phone ? `<div class="muted" style="margin-bottom:10px">📞 ${esc(c.phone)}</div>` : ''}
+    ${c.phone || dueInfo(c) ? `<div class="muted" style="margin-bottom:10px">${c.phone ? '📞 ' + esc(c.phone) : ''}${c.phone && dueInfo(c) ? ' · ' : ''}${dueInfo(c) ? `📅 Qaytarish kuni: <b>${fmtDate(c.dueDate)}</b> (<span class="${dueInfo(c).late ? 'red-t' : ''}">${dueInfo(c).text}</span>)` : ''}</div>` : ''}
     ${ev.length ? `<div class="tbl-wrap"><table><thead><tr><th>Sana</th><th>Tafsilot</th><th class="r">Qarz (+)</th><th class="r">To'lov (−)</th><th></th></tr></thead><tbody>
     ${ev.map(e => e.type === 'sale'
       ? `<tr><td class="small">${fmtDT(e.date)}</td><td>${e.s.oldDebt ? 'Eski qarz' : `Chek № ${e.s.no}: ${e.s.items.map(i => esc(i.name) + (i.qty > 1 ? ' ×' + i.qty : '')).join(', ')}`}<br><span class="small muted">Jami ${num(e.s.total)}${e.s.oldDebt ? '' : `, to'langan ${num(e.s.total - e.s.debt)}`}</span></td><td class="r red-t">${e.s.debt ? num(e.s.debt) : '—'}</td><td></td><td></td></tr>`
@@ -2056,9 +2094,9 @@ async function delPayment(id, cid) {
 }
 
 function exportDebtors() {
-  const head = ['Mijoz', 'Telefon', 'Olingan qarz', "To'langan", 'Qoldiq qarz', 'Oxirgi harakat'];
+  const head = ['Mijoz', 'Telefon', 'Olingan qarz', "To'langan", 'Qoldiq qarz', 'Qaytarish kuni', 'Holati', 'Oxirgi harakat'];
   const rows = db.customers.map(c => ({c, ...custDebt(c.id), last: lastActivity(c.id)})).filter(r => r.left > 0).sort((a, b) => b.left - a.left)
-    .map(r => [r.c.name, r.c.phone || '', r.taken, r.paid, r.left, fmtDT(r.last)]);
+    .map(r => [r.c.name, r.c.phone || '', r.taken, r.paid, r.left, dueInfo(r.c) ? fmtDate(r.c.dueDate) : '', dueInfo(r.c)?.text || '', fmtDT(r.last)]);
   if (!rows.length) return toast("Qarzdorlar yo'q", 'err');
   saveXlsx(`qarzdorlar-${today()}.xlsx`, [{name: 'Qarzdorlar', rows: [head, ...rows]}]);
 }
