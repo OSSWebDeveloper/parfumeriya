@@ -1,0 +1,25 @@
+{
+  "kind": "tovarlar",
+  "products": [
+    {"name": "Dior Sauvage EDP", "brand": "Dior", "category": "Erkaklar uchun", "volume": 100, "cost": 1350000, "price": 1750000, "qty": 5, "minQty": 2},
+    {"name": "Bleu de Chanel EDP", "brand": "Chanel", "category": "Erkaklar uchun", "volume": 100, "cost": 1500000, "price": 1950000, "qty": 4, "minQty": 2},
+    {"name": "Chanel Chance Eau Tendre EDT", "brand": "Chanel", "category": "Ayollar uchun", "volume": 100, "cost": 1400000, "price": 1850000, "qty": 3, "minQty": 2},
+    {"name": "YSL Libre EDP", "brand": "Yves Saint Laurent", "category": "Ayollar uchun", "volume": 90, "cost": 1250000, "price": 1650000, "qty": 4, "minQty": 2},
+    {"name": "Armani Acqua di Gio EDT", "brand": "Giorgio Armani", "category": "Erkaklar uchun", "volume": 100, "cost": 950000, "price": 1290000, "qty": 6, "minQty": 2},
+    {"name": "Paco Rabanne 1 Million EDT", "brand": "Rabanne", "category": "Erkaklar uchun", "volume": 100, "cost": 900000, "price": 1200000, "qty": 5, "minQty": 2},
+    {"name": "Lancome La Vie Est Belle EDP", "brand": "Lancome", "category": "Ayollar uchun", "volume": 100, "cost": 1150000, "price": 1550000, "qty": 4, "minQty": 2},
+    {"name": "Carolina Herrera Good Girl EDP", "brand": "Carolina Herrera", "category": "Ayollar uchun", "volume": 80, "cost": 1100000, "price": 1490000, "qty": 3, "minQty": 2},
+    {"name": "Versace Bright Crystal EDT", "brand": "Versace", "category": "Ayollar uchun", "volume": 90, "cost": 700000, "price": 950000, "qty": 6, "minQty": 2},
+    {"name": "Hugo Boss Bottled EDT", "brand": "Hugo Boss", "category": "Erkaklar uchun", "volume": 100, "cost": 650000, "price": 890000, "qty": 7, "minQty": 2},
+    {"name": "Jean Paul Gaultier Le Male EDT", "brand": "Jean Paul Gaultier", "category": "Erkaklar uchun", "volume": 125, "cost": 850000, "price": 1150000, "qty": 4, "minQty": 2},
+    {"name": "Kilian Love, Don't Be Shy EDP", "brand": "Kilian", "category": "Ayollar uchun", "volume": 50, "cost": 2400000, "price": 3100000, "qty": 2, "minQty": 1},
+    {"name": "Tom Ford Tobacco Vanille EDP", "brand": "Tom Ford", "category": "Uniseks", "volume": 50, "cost": 2600000, "price": 3400000, "qty": 2, "minQty": 1},
+    {"name": "MFK Baccarat Rouge 540 EDP", "brand": "Maison Francis Kurkdjian", "category": "Uniseks", "volume": 70, "cost": 3600000, "price": 4500000, "qty": 1, "minQty": 1},
+    {"name": "Creed Aventus EDP", "brand": "Creed", "category": "Erkaklar uchun", "volume": 100, "cost": 3800000, "price": 4800000, "qty": 1, "minQty": 1},
+    {"name": "Lattafa Asad EDP", "brand": "Lattafa", "category": "Erkaklar uchun", "volume": 100, "cost": 230000, "price": 350000, "qty": 12, "minQty": 3},
+    {"name": "Lattafa Yara EDP", "brand": "Lattafa", "category": "Ayollar uchun", "volume": 100, "cost": 220000, "price": 340000, "qty": 10, "minQty": 3},
+    {"name": "Armaf Club de Nuit Intense Man EDT", "brand": "Armaf", "category": "Erkaklar uchun", "volume": 105, "cost": 330000, "price": 480000, "qty": 8, "minQty": 3},
+    {"name": "Rasasi Hawas for Him EDP", "brand": "Rasasi", "category": "Erkaklar uchun", "volume": 100, "cost": 380000, "price": 550000, "qty": 6, "minQty": 2},
+    {"name": "Ajmal Amber Wood EDP", "brand": "Ajmal", "category": "Uniseks", "volume": 100, "cost": 550000, "price": 780000, "qty": 3, "minQty": 2}
+  ]
+}

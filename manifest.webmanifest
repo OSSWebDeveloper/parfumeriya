@@ -1,0 +1,17 @@
+{
+  "name": "Parfumeriya do'koni",
+  "short_name": "Parfumeriya",
+  "description": "Parfyumeriya do'koni uchun sotuv, ombor, qarzdorlar va hisobot dasturi",
+  "lang": "uz",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d1330",
+  "theme_color": "#1d1330",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
